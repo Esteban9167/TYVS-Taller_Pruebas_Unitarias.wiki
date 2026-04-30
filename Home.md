@@ -1,76 +1,54 @@
-# Historia TDD - Registry (3 ciclos)
+# Taller de Pruebas Unitarias — TDD con Clean Architecture
 
-Este documento evidencia la aplicación del enfoque **TDD (Red → Green → Refactor)** sobre el caso de uso `registerVoter(Person)` en `Registry`.
-
-## Contexto
-
-Reglas del dominio implementadas:
-
-- Persona `null` → `INVALID`.
-- Persona no viva → `DEAD`.
-- Edad `< 0` o `> 120` → `INVALID_AGE`.
-- Edad `< 18` → `UNDERAGE`.
-- Documento repetido → `DUPLICATED`.
-- Persona válida y única → `VALID`.
+**Curso:** Testing y Validación de Software · Universidad de La Sabana  
+**Integrantes:** Esteban Sequeda · Alejandro Parra · Juanita Parra
 
 ---
 
-## Ciclo 1 - Registro válido
+## 1. Resumen del dominio
 
-### RED
+El sistema modela la inscripción de votantes para una registraduría electoral.  
+La clase principal es `Registry` con el método `registerVoter(Person)`.
 
-Se crea la prueba `shouldReturnValidWhenPersonIsAdultAndDocumentIsUnique`.
+**Reglas de negocio:**
 
-- Dada una persona viva, mayor de edad (`30`) y con documento único.
-- Cuando se intenta registrar.
-- Entonces el resultado esperado es `VALID`.
+- Persona `null` → `INVALID`
+- Persona no viva → `DEAD`
+- Edad `< 0` o `> 120` → `INVALID_AGE`
+- Edad `< 18` → `UNDERAGE`
+- Documento repetido → `DUPLICATED`
+- Persona válida y única → `VALID`
 
-La prueba falla inicialmente porque el caso de uso todavía no devolvía el resultado correcto para el flujo feliz.
-
-### GREEN
-
-Se implementa la lógica mínima para retornar `VALID` cuando la persona es apta para votar y no existe duplicidad del documento.
-
-### REFACTOR
-
-Se ordena el método `registerVoter` y se mantienen reglas claras por prioridad.
-
-Se deja el flujo feliz al final para mejorar legibilidad.
+**Código fuente:**  
+[`Registry.java`](https://github.com/Esteban9167/TYVS-Taller_Pruebas_Unitarias/blob/master/src/main/java/edu/unisabana/tyvs/domain/service/Registry.java) · [`RegistryTest.java`](https://github.com/Esteban9167/TYVS-Taller_Pruebas_Unitarias/blob/master/src/test/java/edu/unisabana/tyvs/domain/service/RegistryTest.java)
 
 ---
 
-## Ciclo 2 - Persona muerta
+## 2. Historia TDD — Red → Green → Refactor
 
-### RED
+### Ciclo 1 — Registro válido
 
-Se crea la prueba `shouldReturnDeadWhenPersonIsNotAlive`.
+**RED** — Se escribe `shouldReturnValidWhenPersonIsAdultAndDocumentIsUnique`. Falla porque el método no tiene lógica real.
 
-- Dada una persona con `alive = false`.
-- Cuando se intenta registrar.
-- Entonces el resultado esperado es `DEAD`.
+**GREEN** — Se implementa el retorno mínimo de `VALID` cuando la persona cumple todas las condiciones.
 
-La prueba falla porque el método no validaba el estado de vida.
-
-### GREEN
-
-Se agrega la validación:
-
-- Si `!p.isAlive()`, retornar `DEAD`.
-
-Con esto la prueba pasa.
-
-### REFACTOR
-
-Se ubica esta validación al inicio del método, después de validar `null`, para evitar evaluaciones innecesarias.
+**REFACTOR** — Se ordena el método dejando el flujo feliz al final para mejorar legibilidad.
 
 ---
 
-## Ciclo 3 - Edad y documento duplicado
+### Ciclo 2 — Persona muerta
 
-### RED
+**RED** — Se escribe `shouldReturnDeadWhenPersonIsNotAlive`. Falla porque no se valida `alive`.
 
-Se crean pruebas para los escenarios de equivalencia y borde:
+**GREEN** — Se agrega `if (!p.isAlive()) return RegisterResult.DEAD;`
 
+**REFACTOR** — Se mueve esta validación justo después del chequeo de `null`, evitando evaluaciones innecesarias.
+
+---
+
+### Ciclo 3 — Edad y duplicados
+
+**RED** — Se crean las pruebas:
 - `shouldReturnUnderageWhenAgeIsBelow18`
 - `shouldReturnInvalidAgeWhenAgeIsNegative`
 - `shouldReturnInvalidAgeWhenAgeExceeds120`
@@ -78,39 +56,120 @@ Se crean pruebas para los escenarios de equivalencia y borde:
 - `shouldReturnValidWhenAgeIsExactly18`
 - `shouldReturnValidWhenAgeIsExactly120`
 
-Estas pruebas fallan inicialmente al no existir validaciones de edad ni control de documentos repetidos.
+Todas fallan porque no existen validaciones de edad ni control de duplicados.
 
-### GREEN
+**GREEN** — Se implementa validación de rango de edad y se agrega un `Set<Integer>` para controlar IDs registrados.
 
-Se implementa la lógica mínima:
-
-- `age < 0 || age > 120` → `INVALID_AGE`.
-- `age < 18` → `UNDERAGE`.
-- Se usa un `Set<Integer>` para guardar IDs registrados.
-- Si el ID ya existe → `DUPLICATED`.
-- Si no existe, se registra y retorna `VALID`.
-
-### REFACTOR
-
-Se extraen constantes de dominio:
-
-- `MIN_VOTING_AGE = 18`
-- `MAX_AGE = 120`
-
-Se mantiene una secuencia clara de validaciones:
-
-1. `null`
-2. Estado de vida.
-3. Rango de edad.
-4. Mayoría de edad.
-5. Duplicidad.
-6. Registro exitoso.
+**REFACTOR** — Se extraen constantes `MIN_VOTING_AGE = 18` y `MAX_AGE = 120`. Las validaciones quedan en orden: `null` → vida → rango de edad → mayoría → duplicado → registro exitoso.
 
 ---
 
-## Resultado del enfoque TDD
+## 3. Patrón AAA
 
-- Se construyó la lógica del dominio guiada por pruebas.
-- Cada nueva regla surgió desde una prueba en rojo.
-- El código final quedó más mantenible por validaciones ordenadas y constantes de negocio.
-- Las pruebas quedaron documentadas con patrón AAA y nombres `should...When...()`.
+Todas las pruebas siguen la estructura Arrange · Act · Assert:
+
+```java
+@Test
+public void shouldReturnValidWhenPersonIsAdultAndDocumentIsUnique() {
+    // Arrange
+    Registry registry = new Registry();
+    Person person = new Person("Ana", 1, 30, Gender.FEMALE, true);
+
+    // Act
+    RegisterResult result = registry.registerVoter(person);
+
+    // Assert
+    Assert.assertEquals(RegisterResult.VALID, result);
+}
+```
+
+Esto hace que cada prueba sea fácil de leer: se sabe qué se prepara, qué se ejecuta y qué se verifica.
+
+---
+
+## 4. Clases de Equivalencia y Valores Límite
+
+| # | Entrada | Resultado esperado | Test |
+|---|---|---|---|
+| 1 | edad=30, vivo=true, id único | `VALID` | `shouldReturnValidWhenPersonIsAdultAndDocumentIsUnique` |
+| 2 | vivo=false | `DEAD` | `shouldReturnDeadWhenPersonIsNotAlive` |
+| 3 | edad=17 | `UNDERAGE` | `shouldReturnUnderageWhenAgeIsBelow18` |
+| 4 | edad=18 (límite inferior) | `VALID` | `shouldReturnValidWhenAgeIsExactly18` |
+| 5 | edad=120 (límite superior) | `VALID` | `shouldReturnValidWhenAgeIsExactly120` |
+| 6 | edad=121 | `INVALID_AGE` | `shouldReturnInvalidAgeWhenAgeExceeds120` |
+| 7 | edad=-1 | `INVALID_AGE` | `shouldReturnInvalidAgeWhenAgeIsNegative` |
+| 8 | mismo id registrado 2 veces | `DUPLICATED` | `shouldReturnDuplicatedWhenDocumentAlreadyRegistered` |
+| 9 | person=null | `INVALID` | `shouldReturnInvalidWhenPersonIsNull` |
+
+Los valores **17/18** y **120/121** son los bordes críticos donde suelen ocurrir errores de lógica condicional.
+
+---
+
+## 5. Escenarios BDD
+
+```
+Escenario 1 — Registro exitoso
+  Dado que hay una persona viva, con 30 años y documento único
+  Cuando se intenta registrar
+  Entonces el resultado es VALID
+
+Escenario 2 — Persona fallecida
+  Dado que la persona tiene alive=false
+  Cuando se intenta registrar
+  Entonces el resultado es DEAD
+
+Escenario 3 — Menor de edad
+  Dado que la persona tiene 17 años
+  Cuando se intenta registrar
+  Entonces el resultado es UNDERAGE
+
+Escenario 4 — Límite inferior válido
+  Dado que la persona tiene exactamente 18 años
+  Cuando se intenta registrar
+  Entonces el resultado es VALID
+
+Escenario 5 — Edad fuera de rango
+  Dado que la persona tiene 121 años
+  Cuando se intenta registrar
+  Entonces el resultado es INVALID_AGE
+
+Escenario 6 — Duplicado
+  Dado que ya existe un registro con id=200
+  Cuando se intenta registrar otra persona con el mismo id
+  Entonces el resultado es DUPLICATED
+
+Escenario 7 — Entrada nula
+  Dado que la referencia a la persona es null
+  Cuando se intenta registrar
+  Entonces el resultado es INVALID
+```
+
+---
+
+## 6. Cobertura — JaCoCo
+
+Generado con `mvn clean verify`. Reporte en `target/site/jacoco/index.html`.
+
+![Reporte JaCoCo](https://github.com/Esteban9167/TYVS-Taller_Pruebas_Unitarias/blob/master/img/jacoco-global.png?raw=true)
+
+| Paquete | Instrucciones | Ramas |
+|---|---|---|
+| `domain.model` | 93% | n/a |
+| `domain.service` | 100% | 100% |
+| **Total** | **95%** | **100%** |
+
+Las instrucciones no cubiertas en `domain.model` corresponden a getters de `Person` que no son invocados directamente en las pruebas del dominio (como `getName()` y `getGender()`), lo cual no afecta la validación de las reglas de negocio.
+
+---
+
+## 7. Gestión de Defectos
+
+Archivo completo: [`defectos.md`](https://github.com/Esteban9167/TYVS-Taller_Pruebas_Unitarias/blob/master/defectos.md)
+
+| ID | Caso | Resultado esperado | Resultado obtenido | Estado |
+|---|---|---|---|---|
+| 01 | edad=-1 | `INVALID_AGE` | `VALID` | Cerrado ✅ |
+| 02 | alive=false | `DEAD` | `VALID` | Cerrado ✅ |
+| 03 | id duplicado | `DUPLICATED` | `VALID` | Cerrado ✅ |
+
+Los tres defectos fueron detectados por las pruebas en fase RED y corregidos en la fase GREEN del ciclo TDD correspondiente.
