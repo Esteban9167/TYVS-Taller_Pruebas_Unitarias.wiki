@@ -1,7 +1,7 @@
 # Taller de Pruebas Unitarias — TDD con Clean Architecture
 
 **Curso:** Testing y Validación de Software · Universidad de La Sabana  
-**Integrantes:** Esteban Sequeda · Alejandro Parra · Juanita Parra
+**Integrantes:** Juanita Parra· Alejandro Parra · Esteban Sequeda 
 
 ---
 
